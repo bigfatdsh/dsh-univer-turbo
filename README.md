@@ -270,23 +270,52 @@ next: call status{file} to get a valid unitId
 
 ## 四、安装
 
-```bash
-NODE=/Users/yangletian/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node
-PNPM=/Users/yangletian/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/pnpm/bin/pnpm.mjs
-PKG=/Users/yangletian/Documents/deepseek-harness/default-workspace/dsh-univer-turbo
+**前置**：`dsh-univer-office` 必须是一个**能被宿主加载**的版本。在 DSH 0.3.0-rc.1 上，
+registry 的 0.7.0 因为 `@deepseek-ai/dsh-*` peer 区间只写到 `^0.2.2-rc.1`，会被版本门判成
+`incompatible-version`——它的 bundle `rows` 为空，14 个工具一个都不注册，本插件的门面自然也无从建立。
 
-cd "$PKG" && $NODE $PNPM pack          # → dsh-univer-turbo-1.0.0.tgz
-dsh plugin --profile desktop add "file:$PKG/dsh-univer-turbo-1.0.0.tgz"
+本机的做法是把它接管成本地 fork（只改清单，不改包内代码）：
+
+```powershell
+# 1) 上游产物落到源码目录
+robocopy C:\Users\86133\.dsh\profiles\desktop\node_modules\dsh-univer-office `
+        C:\Users\86133\.dsh\src\dsh-univer-office /E
+
+# 2) 清单改三处：version → 0.7.0-dsh030.1；加 engines.dsh: ^0.3.0-rc.1；
+#    8 个 dsh-* peer 区间并上 " || ^0.3.0-rc.1"
+
+# 3) 装回并挂载（先 remove_bundle 旧的 registry 版）
+plugin_manager install_bundle  target: C:\Users\86133\.dsh\src\dsh-univer-office
 ```
 
-然后确认 profile 的 `package.json` 里 **两处**都有它（deps + `dsh.profile.bundles`），
-并**重启宿主**。`dsh.profile.bundles` 的顺序即补丁层顺序，本行应排在 `dsh-univer-office` 之后。
+`link:` 装法**不会**把 fork 的运行时依赖装进 profile，所以 fork 目录必须自带 `node_modules`，
+否则宿主加载时会报 `ERR_MODULE_NOT_FOUND: Cannot find package '@puppeteer/browsers'`：
+
+```powershell
+$node = "C:\Users\86133\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe"
+$pnpm = "C:\Users\86133\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\pnpm\bin\pnpm.mjs"
+cd C:\Users\86133\.dsh\src\dsh-univer-office
+$env:PATH = "C:\Users\86133\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin;$env:PATH"
+& $node $pnpm install --prod --registry=https://registry.npmmirror.com
+```
+
+本插件自己：
+
+```powershell
+plugin_manager install_bundle  target: C:\Users\86133\.dsh\src\dsh-univer-turbo
+```
+
+装完确认 profile 的 `package.json` 里 **两处**都有 `dsh-univer-turbo`：
+`dependencies`（`link:`）**和** `dsh.profile.bundles`。只写 deps 不会被组合，
+`cordis.patch.yml` 里 `- id: univer-turbo` 那段配置就匹配不到任何行
+（1.0.11 及以前正是踩在这个坑上：装了、配置也写了，但从未生效）。
+`dsh.profile.bundles` 的顺序即补丁层顺序，本行应排在 `dsh-univer-office` 之后。
 
 **回滚**（三级，从轻到重）：
 
 1. `cordis.patch.yml` 里给这一行加 `disabled: true` → 立即回到未安装状态；
 2. 从 `dsh.profile.bundles` 里删掉这一行；
-3. `dsh plugin --profile desktop remove dsh-univer-turbo`。
+3. `plugin_manager remove_bundle target: dsh-univer-turbo`。
 
 ---
 

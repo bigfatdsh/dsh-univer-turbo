@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.1.0 — 2026-12-13
+
+适配 DSH **0.3.0-rc.1** 与 `dsh-univer-office` 的本地 fork **0.7.0-dsh030.1**：
+
+- **补上版本声明**：`engines.dsh: ^0.3.0-rc.1`。1.0.11 及以前本插件没有任何 DSH 版本声明，
+  宿主升级后既不报错也不生效（无声明 = 任意版本都加载，但没人知道它到底有没有在工作）。
+- **新增启动自检**：`agents` 就绪 3 秒后若一个 `univer_*` 工具都没等到，打一条 warn，
+  直接点名「上游可能被版本门拒绝成 `incompatible-version`，去看 `list_bundles`」。
+  此前上游没挂载时本插件**完全静默**——门面建不起来、原始工具也不存在，2026-12-13 的事故就是这样被埋掉的。
+- **真正挂载**：此前只写进 profile 的 `dependencies`、没进 `dsh.profile.bundles`，
+  于是 `cordis.patch.yml` 里 `- id: univer-turbo` 那段配置一直匹配不到任何行。
+- **源码归位**：`C:\Users\86133\.dsh\src\dsh-univer-turbo`（原在 `profiles\desktop\vendor\` 下，
+  随 profile 的安装/清理动作容易丢失）。
+- **映射不变**：`dsh-univer-office` 0.7.0 的 14 个 `univer_*` 工具名一个没改，
+  `lib/ops.js` 的 op → 工具映射与必填校验原样保留；门面省量口径不变
+  （14 个工具定义 11,585 字符 → 门面 3,270 字符，降幅 71.8%）。
+
 ## 1.0.11 — 2026-12-13
 
 适配 `dsh-univer-office` 0.7.0（对照上游 v0.3.7 → v0.7.0 的 15 份工具定义逐份比对后得出的最小改动）：
